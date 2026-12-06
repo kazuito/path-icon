@@ -13,18 +13,12 @@ import {
   folderNameVariants,
   isEnabled,
   loadUpstream,
+  loadVscodeLanguageMap,
   resolveUpstreamDir,
   type UpstreamFileIcons,
   type UpstreamFolderTheme,
   type UpstreamLanguageIcon,
 } from "./upstream.ts";
-
-const VSCODE_LANGUAGE_MAP_PATH = "scripts/generated/vscode-language-map.json";
-
-type VscodeLanguageMap = {
-  vscodeTag: string;
-  languages: Record<string, LanguageIdAssoc>;
-};
 
 function buildFileMaps(
   fileIcons: UpstreamFileIcons,
@@ -333,9 +327,7 @@ async function main() {
 
   const { fileIcons, folderIcons, languageIcons } = await loadUpstream(repo);
 
-  const vscodeLanguageMap = JSON.parse(
-    readFileSync(resolve(root, VSCODE_LANGUAGE_MAP_PATH), "utf8"),
-  ) as VscodeLanguageMap;
+  const vscodeLanguageMap = loadVscodeLanguageMap(root);
   console.log(
     `vscode language map: tag ${vscodeLanguageMap.vscodeTag}, ${Object.keys(vscodeLanguageMap.languages).length} ids`,
   );

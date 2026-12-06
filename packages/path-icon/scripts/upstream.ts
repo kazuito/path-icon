@@ -1,11 +1,25 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { LanguageIdAssoc } from "./language-id-extensions.ts";
 
 export const DEFAULT_ACTIVE_ICON_PACK = "angular";
 export const FOLDER_THEME = "specific";
 export const SUBMODULE_PATH = "vendor/vscode-material-icon-theme";
+export const VSCODE_LANGUAGE_MAP_PATH =
+  "scripts/generated/vscode-language-map.json";
+
+export type VscodeLanguageMap = {
+  vscodeTag: string;
+  languages: Record<string, LanguageIdAssoc>;
+};
+
+export function loadVscodeLanguageMap(packageRoot: string): VscodeLanguageMap {
+  return JSON.parse(
+    readFileSync(resolve(packageRoot, VSCODE_LANGUAGE_MAP_PATH), "utf8"),
+  );
+}
 
 export type UpstreamIcon = {
   name: string;

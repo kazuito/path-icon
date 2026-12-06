@@ -4,9 +4,9 @@
 // to pick up new built-in language associations.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { VSCODE_LANGUAGE_MAP_PATH } from "./upstream.ts";
 
 const VSCODE_TAG = "1.127.0";
-const OUTPUT_PATH = "scripts/generated/vscode-language-map.json";
 
 type LanguageContribution = {
   id?: string;
@@ -111,14 +111,14 @@ async function main() {
   }
 
   const root = resolve(import.meta.dirname, "..");
-  const outPath = resolve(root, OUTPUT_PATH);
+  const outPath = resolve(root, VSCODE_LANGUAGE_MAP_PATH);
   mkdirSync(resolve(root, "scripts/generated"), { recursive: true });
   writeFileSync(
     outPath,
     `${JSON.stringify({ vscodeTag: VSCODE_TAG, languages }, null, 2)}\n`,
   );
 
-  console.log(`wrote ${OUTPUT_PATH}: ${ids.length} language ids`);
+  console.log(`wrote ${VSCODE_LANGUAGE_MAP_PATH}: ${ids.length} language ids`);
 }
 
 void main();
