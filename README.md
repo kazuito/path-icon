@@ -393,7 +393,7 @@ type IconSource =
   | "fileExtensions"    // extension, e.g. ".ts", ".d.ts", ".test.ts"
   | "languageIds"       // VS Code language ID
   | "rootFolderNames"   // reserved; not produced by the current tables
-  | "folderNames"       // folder basename, e.g. "src", ".vscode"
+  | "folderNames"       // folder basename or parent/name, e.g. "src", ".github/workflows"
   | "default";          // nothing matched; generic icon from `fallback`
 
 type IconType = "file" | "folder";
@@ -436,10 +436,11 @@ The first match wins:
 
 | # | Table | Key | Example |
 | --- | --- | --- | --- |
-| 1 | `folderNames` | last path segment | `src` → `folder-src`, `src/components` → `folder-components`, `node_modules` → `folder-node` |
-| 2 | fallback | — | `folder` icon (`source: "default"`), or per `fallback` |
+| 1 | `folderNames` | `<parent folder>/<basename>` | `.github/workflows` → `folder-gh-workflows`, `prisma/schema` → `folder-prisma` (plain `schema` → `folder-class`) |
+| 2 | `folderNames` | last path segment | `src` → `folder-src`, `src/components` → `folder-components`, `node_modules` → `folder-node` |
+| 3 | fallback | — | `folder` icon (`source: "default"`), or per `fallback` |
 
-Folder names include the upstream alias variants: `name`, `.name`, `_name`, `-name`, and `__name__`. So `src`, `.src`, `_src`, `-src`, and `__src__` all resolve to `folder-src`, and `__tests__` resolves to `folder-test`.
+Folder names include the upstream alias variants: `name`, `.name`, `_name`, `-name`, and `__name__`. So `src`, `.src`, `_src`, `-src`, and `__src__` all resolve to `folder-src`, and `__tests__` resolves to `folder-test`. Only the immediate parent folder is used in step 1.
 
 ### Language IDs
 

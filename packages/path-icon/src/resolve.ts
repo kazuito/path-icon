@@ -15,7 +15,7 @@ import type { FallbackMode, IconOptions, PathIcon } from "./types.ts";
  * - **Files** — `parent/basename` exact → `basename` exact → longest known
  *   extension → {@link IconOptions.languageId} (when provided)
  *   → fallback.
- * - **Folders** — folder name → fallback. The
+ * - **Folders** — `parent/name` exact → folder name → fallback. The
  *   `-open` suffix is appended to the SVG filename when
  *   {@link IconOptions.open} is `true`.
  *

@@ -29,6 +29,22 @@ describe("getIcon (folder)", () => {
     expect(r?.name).toBe("folder-node");
   });
 
+  it("matches parent/name folder keys before the basename", () => {
+    const cases: Array<[string, string]> = [
+      [".github/workflows", "folder-gh-workflows"],
+      ["repo/.github/workflows/", "folder-gh-workflows"],
+      ["repo\\.github\\ISSUE_TEMPLATE", "folder-template"],
+      ["__github/workflows__", "folder-gh-workflows"],
+      ["prisma/schema", "folder-prisma"],
+      ["src/schema", "folder-class"],
+    ];
+    for (const [p, name] of cases) {
+      const r = getIcon(p, { isFolder: true });
+      expect(r.name, `for ${p}`).toBe(name);
+      expect(r.source, `for ${p}`).toBe("folderNames");
+    }
+  });
+
   it("falls back to default folder for unknown", () => {
     const r = getIcon("totally-unknown-folder-xyz", {
       isFolder: true,

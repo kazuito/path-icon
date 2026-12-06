@@ -121,7 +121,7 @@ type IconSource =
   | "fileExtensions"    // matched an extension, e.g. ".ts", ".d.ts", ".test.ts"
   | "languageIds"       // matched a VS Code language ID
   | "rootFolderNames"   // reserved; not produced by the current tables
-  | "folderNames"       // matched a folder basename, e.g. "src", ".vscode"
+  | "folderNames"       // matched a folder basename or parent/name, e.g. "src", ".github/workflows"
   | "default";          // no match; generic "file" / "folder" icon from fallback
 \`\`\`
 
@@ -139,8 +139,9 @@ Files (first match wins):
 
 Folders (first match wins):
 
-1. \`folderNames\` — basename, including upstream aliases: \`name\`, \`.name\`, \`_name\`, \`-name\`, \`__name__\` (so \`src\`, \`.src\`, \`_src\`, \`-src\`, \`__src__\` all → \`folder-src\`).
-2. Fallback — \`folder\` icon (or \`file\` / \`null\` per \`fallback\`), \`source: "default"\`.
+1. \`folderNames\` — immediate parent folder + basename, e.g. \`.github/workflows\` → \`folder-gh-workflows\`, \`prisma/schema\` → \`folder-prisma\` (while plain \`schema\` → \`folder-class\`).
+2. \`folderNames\` — basename, including upstream aliases: \`name\`, \`.name\`, \`_name\`, \`-name\`, \`__name__\` (so \`src\`, \`.src\`, \`_src\`, \`-src\`, \`__src__\` all → \`folder-src\`).
+3. Fallback — \`folder\` icon (or \`file\` / \`null\` per \`fallback\`), \`source: "default"\`.
 
 ## Examples
 

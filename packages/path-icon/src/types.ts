@@ -29,7 +29,7 @@ export type FallbackMode = "file" | "folder" | "none";
  * - `"fileExtensions"` — matched the longest known extension (e.g. `.ts`, `.d.ts`).
  * - `"languageIds"` — matched a VS Code language id (e.g. `"rust"`).
  * - `"rootFolderNames"` — reserved; not produced by the current tables.
- * - `"folderNames"` — matched a generic folder name.
+ * - `"folderNames"` — matched a folder name or `parent/name` pair (e.g. `.github/workflows`).
  * - `"default"` — no match; the default file/folder icon was returned via `fallback`.
  */
 export type IconSource =

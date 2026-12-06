@@ -1,5 +1,5 @@
 import { defaultFolder, folderNames } from "./generated/folder-icons.ts";
-import { getBasename, normalizePath } from "./normalize.ts";
+import { getBasename, getParentName, normalizePath } from "./normalize.ts";
 import { type Hit, makeResult } from "./result.ts";
 import type { FallbackMode, IconOptions, PathIcon } from "./types.ts";
 
@@ -26,6 +26,12 @@ function lookupFolder(path: string): Hit | null {
   // The `-open` suffix is appended to the SVG filename in `makeResult`, so the
   // icon name itself is the same whether the folder is open or closed — we
   // only need a single lookup table.
+  const parent = getParentName(normalized).toLowerCase();
+  if (parent.length > 0) {
+    const pathHit = folderNames[`${parent}/${basename}`];
+    if (pathHit) return { name: pathHit, source: "folderNames" };
+  }
+
   const folderHit = folderNames[basename];
   if (folderHit) return { name: folderHit, source: "folderNames" };
 
