@@ -85,6 +85,7 @@
     "generate": "bun scripts/generate.ts",
     "sync-vscode-languages": "bun scripts/sync-vscode-languages.ts && bun run generate",
     "validate-icons": "bun scripts/validate-icons.ts",
+    "check-coverage": "bun scripts/check-coverage.ts",
     "test": "bun test ./test",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint",

@@ -112,6 +112,18 @@ that aren't published yet (often a sign you grabbed something too bleeding-edge,
 or upstream renamed/removed an icon). Do not proceed. Re-pin to an earlier
 release tag, or report the specific missing filenames to the user.
 
+### 5b. Check every upstream icon is reachable
+
+```bash
+bun run check-coverage
+```
+
+Asserts every SVG in the pinned `icons/` resolves through `getIcon` (or falls in
+a derived exclusion: `_light`, non-default icon pack, disabled, language icon
+without ids) and that every upstream association key resolves to its upstream
+icon. Any listed failure means the resolver needs a new path — fix it before
+proceeding.
+
 ### 6. Typecheck, test, build
 
 ```bash

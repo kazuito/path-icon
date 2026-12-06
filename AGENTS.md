@@ -25,6 +25,7 @@ Bun workspace monorepo:
 - `scripts/sync-vscode-languages.ts` — regenerates `scripts/generated/vscode-language-map.json` (language id → extensions/fileNames) from the `contributes.languages` of VS Code built-in extensions at a pinned tag
 - `scripts/language-id-extensions.ts` — residual language-id associations from third-party extensions; each entry cites its origin
 - `vendor/vscode-material-icon-theme/` — git submodule pinned to a specific upstream release tag; the source of truth for which version is generated
+- `scripts/check-coverage.ts` — asserts every SVG in the pinned upstream `icons/` is reachable from a path (or falls in a derived exclusion category: other icon pack, disabled, `_light`, language icon with no ids), and that every upstream association key resolves to its upstream icon
 - `scripts/validate-icons.ts` — fetches the published npm tarball and asserts every referenced SVG name actually exists
 - `test/` — `bun test` suites (file resolver, folder resolver, CDN URL)
 - `dist/` — tsdown output (`.mjs` / `.cjs` + `.d.mts` / `.d.cts`); gitignored
@@ -42,6 +43,7 @@ bun run build        # tsdown → ESM/CJS outputs for root, file, and folder ent
 bun run generate     # regenerate src/generated/*.ts from the pinned submodule
 bun run sync-vscode-languages  # refresh scripts/generated/vscode-language-map.json from the pinned VS Code tag, then regenerate
 bun run validate-icons  # fetch npm tarball, check every referenced SVG exists
+bun run check-coverage  # check every upstream icon / association is reachable via getIcon
 bun run lint         # biome lint
 bun run format       # biome format --write
 ```
@@ -53,12 +55,12 @@ bun run format       # biome format --write
 
   | You changed | Run |
   |---|---|
-  | `vendor/` submodule (icon theme bump) | `bun run generate` → `bun run validate-icons` → `bun run test` |
+  | `vendor/` submodule (icon theme bump) | `bun run generate` → `bun run validate-icons` → `bun run check-coverage` → `bun run test` |
   | `VSCODE_TAG` in `scripts/sync-vscode-languages.ts` | `bun run sync-vscode-languages` (regenerates automatically) → `bun run test` |
   | `scripts/language-id-extensions.ts` (residual map) | `bun run generate` → `bun run test` |
 
   Rule of thumb: changed any generator input → `bun run generate`; want newer VS Code language data → `bun run sync-vscode-languages`, which chains `bun run generate` for you.
-- After bumping the upstream version: `bun run generate` → `bun run validate-icons` → `bun run test` → update `metadata.upstreamVersion` consumers.
+- After bumping the upstream version: `bun run generate` → `bun run validate-icons` → `bun run check-coverage` → `bun run test` → update `metadata.upstreamVersion` consumers.
 - Never hand-edit `src/generated/*.ts`; treat them like build artifacts that happen to be checked in.
 - Internal relative imports must include the `.ts` extension (`./resolve.ts`, not `./resolve`). `tsconfig.json` enables `allowImportingTsExtensions` + `rewriteRelativeImportExtensions`; tsdown rewrites them at build time.
 
