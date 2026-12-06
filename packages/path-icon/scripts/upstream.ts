@@ -4,9 +4,9 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { LanguageIdAssoc } from "./language-id-extensions.ts";
 
-export const DEFAULT_ACTIVE_ICON_PACK = "angular";
-export const FOLDER_THEME = "specific";
-export const SUBMODULE_PATH = "vendor/vscode-material-icon-theme";
+const DEFAULT_ACTIVE_ICON_PACK = "angular";
+const FOLDER_THEME = "specific";
+const SUBMODULE_PATH = "vendor/vscode-material-icon-theme";
 export const VSCODE_LANGUAGE_MAP_PATH =
   "scripts/generated/vscode-language-map.json";
 

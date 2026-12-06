@@ -43,7 +43,14 @@ async function fetchJson<T>(url: string): Promise<T> {
   if (token) headers.Authorization = `Bearer ${token}`;
 
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(url, { headers });
+    let res: Response;
+    try {
+      res = await fetch(url, { headers });
+    } catch (error) {
+      if (attempt >= RETRIES) throw error;
+      await Bun.sleep(1000 * 2 ** attempt);
+      continue;
+    }
     if (res.ok) return (await res.json()) as T;
     if (!isTransient(res.status) || attempt >= RETRIES) {
       throw new HttpError(url, res.status, res.statusText);
