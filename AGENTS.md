@@ -25,6 +25,7 @@ Bun workspace monorepo:
 - `scripts/sync-vscode-languages.ts` — regenerates `scripts/generated/vscode-language-map.json` (language id → extensions/fileNames) from the `contributes.languages` of VS Code built-in extensions at a pinned tag
 - `scripts/language-id-extensions.ts` — residual language-id associations from third-party extensions; each entry cites its origin
 - `vendor/vscode-material-icon-theme/` — git submodule pinned to a specific upstream release tag; the source of truth for which version is generated
+- `scripts/upstream.ts` — shared upstream rules for `generate.ts` and `check-coverage.ts`: active icon pack, folder theme, folder-name variants, `isEnabled`, submodule / `MATERIAL_ICON_THEME_REPO` resolution and module loading. Change these rules here only
 - `scripts/check-coverage.ts` — asserts every SVG in the pinned upstream `icons/` is reachable from a path (or falls in a derived exclusion category: other icon pack, disabled, `_light`, language icon with no ids), and that every upstream association key resolves to its upstream icon
 - `scripts/validate-icons.ts` — fetches the published npm tarball and asserts every referenced SVG name actually exists
 - `test/` — `bun test` suites (file resolver, folder resolver, CDN URL)

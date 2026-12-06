@@ -1,121 +1,34 @@
 import assert from "node:assert/strict";
 import { execSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { unpack } from "../src/packed.ts";
 import {
   type LanguageIdAssoc,
   languageIdAssociations,
 } from "./language-id-extensions.ts";
+import {
+  FOLDER_VARIANTS,
+  findFolderTheme,
+  folderNameVariants,
+  isEnabled,
+  loadUpstream,
+  resolveUpstreamDir,
+  type UpstreamFileIcons,
+  type UpstreamFolderTheme,
+  type UpstreamLanguageIcon,
+} from "./upstream.ts";
 
-const DEFAULT_ACTIVE_ICON_PACK = "angular";
 const VSCODE_LANGUAGE_MAP_PATH = "scripts/generated/vscode-language-map.json";
 
 type VscodeLanguageMap = {
   vscodeTag: string;
   languages: Record<string, LanguageIdAssoc>;
 };
-const FOLDER_THEME = "specific";
-const SUBMODULE_PATH = "vendor/vscode-material-icon-theme";
-
-function expandTilde(p: string): string {
-  return p.startsWith("~") ? p.replace(/^~/, homedir()) : p;
-}
-
-function loadUpstream(sourceDir: string) {
-  const fileIconsUrl = pathToFileURL(
-    resolve(sourceDir, "src/core/icons/fileIcons.ts"),
-  ).href;
-  const folderIconsUrl = pathToFileURL(
-    resolve(sourceDir, "src/core/icons/folderIcons.ts"),
-  ).href;
-  const languageIconsUrl = pathToFileURL(
-    resolve(sourceDir, "src/core/icons/languageIcons.ts"),
-  ).href;
-  return Promise.all([
-    import(fileIconsUrl) as Promise<{
-      fileIcons: {
-        defaultIcon: { name: string };
-        icons: Array<{
-          name: string;
-          fileNames?: string[];
-          fileExtensions?: string[];
-          disabled?: boolean;
-          enabledFor?: string[];
-          clone?: unknown;
-        }>;
-      };
-    }>,
-    import(folderIconsUrl) as Promise<{
-      folderIcons: Array<{
-        name: string;
-        defaultIcon: { name: string };
-        rootFolder?: { name: string };
-        icons?: Array<{
-          name: string;
-          folderNames?: string[];
-          rootFolderNames?: string[];
-          disabled?: boolean;
-          enabledFor?: string[];
-          clone?: unknown;
-        }>;
-      }>;
-    }>,
-    import(languageIconsUrl) as Promise<{
-      languageIcons: Array<{
-        name: string;
-        ids: string[];
-        disabled?: boolean;
-        enabledFor?: string[];
-        clone?: unknown;
-      }>;
-    }>,
-  ]);
-}
-
-function isEnabled(icon: {
-  disabled?: boolean;
-  enabledFor?: string[];
-  clone?: unknown;
-}) {
-  if (icon.disabled) return false;
-  // Clone icons are dynamically generated at runtime by upstream and not
-  // published as static SVGs, so they cannot be served from CDN.
-  if (icon.clone !== undefined) return false;
-  if (!icon.enabledFor) return true;
-  return icon.enabledFor.includes(DEFAULT_ACTIVE_ICON_PACK);
-}
-
-const FOLDER_VARIANTS: ReadonlyArray<readonly [string, string]> = [
-  ["", ""],
-  [".", ""],
-  ["_", ""],
-  ["-", ""],
-  ["__", "__"],
-];
-
-const folderNameVariants = (n: string) =>
-  FOLDER_VARIANTS.map(([pre, suf]) => `${pre}${n}${suf}`);
 
 function buildFileMaps(
-  fileIcons: {
-    icons: Array<{
-      name: string;
-      fileNames?: string[];
-      fileExtensions?: string[];
-      disabled?: boolean;
-      enabledFor?: string[];
-    }>;
-  },
-  languageIcons: Array<{
-    name: string;
-    ids: string[];
-    disabled?: boolean;
-    enabledFor?: string[];
-    clone?: unknown;
-  }>,
+  fileIcons: UpstreamFileIcons,
+  languageIcons: UpstreamLanguageIcon[],
   vscodeLanguages: Record<string, LanguageIdAssoc>,
 ) {
   const fileNames: Record<string, string> = Object.create(null);
@@ -245,13 +158,7 @@ function buildFileMaps(
 }
 
 function buildLanguageIdMap(
-  languageIcons: Array<{
-    name: string;
-    ids: string[];
-    disabled?: boolean;
-    enabledFor?: string[];
-    clone?: unknown;
-  }>,
+  languageIcons: UpstreamLanguageIcon[],
 ): Record<string, string> {
   const languageIds: Record<string, string> = Object.create(null);
   for (const icon of languageIcons) {
@@ -263,17 +170,7 @@ function buildLanguageIdMap(
   return languageIds;
 }
 
-function buildFolderMaps(theme: {
-  defaultIcon: { name: string };
-  rootFolder?: { name: string };
-  icons?: Array<{
-    name: string;
-    folderNames?: string[];
-    rootFolderNames?: string[];
-    disabled?: boolean;
-    enabledFor?: string[];
-  }>;
-}) {
+function buildFolderMaps(theme: UpstreamFolderTheme) {
   const folderNames: Record<string, string> = Object.create(null);
 
   // The `specific` theme produces no `rootFolderNames` today and the runtime
@@ -423,17 +320,7 @@ function gitHeadCommit(repo: string): string {
 
 async function main() {
   const root = resolve(import.meta.dirname, "..");
-  const repoRaw = process.env.MATERIAL_ICON_THEME_REPO;
-  const repo = repoRaw ? expandTilde(repoRaw) : resolve(root, SUBMODULE_PATH);
-
-  if (!existsSync(resolve(repo, "package.json"))) {
-    throw new Error(
-      `upstream repo not found at ${repo}.\n` +
-        (repoRaw
-          ? "Check MATERIAL_ICON_THEME_REPO points at a valid clone of vscode-material-icon-theme."
-          : `Run 'git submodule update --init --recursive' to fetch ${SUBMODULE_PATH}.`),
-    );
-  }
+  const repo = resolveUpstreamDir(root);
 
   const upstreamPkg = JSON.parse(
     readFileSync(resolve(repo, "package.json"), "utf8"),
@@ -444,8 +331,7 @@ async function main() {
     `upstream repo: ${repo}, version: ${upstreamPkg.version}, commit: ${upstreamCommit.slice(0, 12)}`,
   );
 
-  const [{ fileIcons }, { folderIcons }, { languageIcons }] =
-    await loadUpstream(repo);
+  const { fileIcons, folderIcons, languageIcons } = await loadUpstream(repo);
 
   const vscodeLanguageMap = JSON.parse(
     readFileSync(resolve(root, VSCODE_LANGUAGE_MAP_PATH), "utf8"),
@@ -460,8 +346,7 @@ async function main() {
     vscodeLanguageMap.languages,
   );
   const languageIds = buildLanguageIdMap(languageIcons);
-  const theme = folderIcons.find((t) => t.name === FOLDER_THEME);
-  if (!theme) throw new Error(`folder theme '${FOLDER_THEME}' not found`);
+  const theme = findFolderTheme(folderIcons);
   const folderMaps = buildFolderMaps(theme);
 
   const generatedAt = new Date().toISOString();

@@ -1,27 +1,22 @@
-import { existsSync, readdirSync } from "node:fs";
-import { homedir } from "node:os";
+import { readdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import * as fileTables from "../src/generated/file-icons.ts";
 import * as folderTables from "../src/generated/folder-icons.ts";
 import { getIcon, getIconByLanguageId } from "../src/index.ts";
+import {
+  findFolderTheme,
+  folderNameVariants,
+  isEnabled,
+  isPackGated,
+  loadUpstream,
+  resolveUpstreamDir,
+  type UpstreamFileIcons,
+  type UpstreamFolderTheme,
+  type UpstreamIcon,
+  type UpstreamLanguageIcon,
+} from "./upstream.ts";
 
-const DEFAULT_ACTIVE_ICON_PACK = "angular";
-const FOLDER_THEME = "specific";
-const SUBMODULE_PATH = "vendor/vscode-material-icon-theme";
 const PROBE_PREFIX = "probe-root/deep";
-
-type UpstreamIcon = {
-  name: string;
-  fileNames?: string[];
-  fileExtensions?: string[];
-  folderNames?: string[];
-  rootFolderNames?: string[];
-  ids?: string[];
-  disabled?: boolean;
-  enabledFor?: string[];
-  clone?: unknown;
-};
 
 type Exclusion =
   | "theme variant (_light / _highContrast)"
@@ -29,58 +24,20 @@ type Exclusion =
   | "disabled upstream"
   | "language icon without ids";
 
-function upstreamDir(root: string): string {
-  const env = process.env.MATERIAL_ICON_THEME_REPO;
-  const dir = env
-    ? env.replace(/^~/, homedir())
-    : resolve(root, SUBMODULE_PATH);
-  if (!existsSync(resolve(dir, "package.json"))) {
-    throw new Error(
-      `upstream repo not found at ${dir}. Run 'git submodule update --init --recursive'.`,
-    );
-  }
-  return dir;
-}
+type AnyIcon = UpstreamIcon & { ids?: string[] };
 
-async function loadUpstream(dir: string) {
-  const load = (file: string) =>
-    import(pathToFileURL(resolve(dir, "src/core/icons", file)).href);
-  const [{ fileIcons }, { folderIcons }, { languageIcons }] = await Promise.all(
-    [load("fileIcons.ts"), load("folderIcons.ts"), load("languageIcons.ts")],
-  );
-  const theme = (
-    folderIcons as Array<{ name: string; icons?: UpstreamIcon[] }>
-  ).find((t) => t.name === FOLDER_THEME);
-  if (!theme) throw new Error(`folder theme '${FOLDER_THEME}' not found`);
-  return {
-    fileIcons: fileIcons as { icons: UpstreamIcon[] },
-    folderTheme: theme,
-    languageIcons: languageIcons as UpstreamIcon[],
-  };
-}
+type Upstream = {
+  fileIcons: UpstreamFileIcons;
+  folderTheme: UpstreamFolderTheme;
+  languageIcons: UpstreamLanguageIcon[];
+};
 
-const isEnabled = (icon: UpstreamIcon) =>
-  !icon.disabled &&
-  icon.clone === undefined &&
-  (!icon.enabledFor || icon.enabledFor.includes(DEFAULT_ACTIVE_ICON_PACK));
-
-const hasAssociations = (icon: UpstreamIcon) =>
+const hasAssociations = (icon: AnyIcon) =>
   [icon.fileNames, icon.fileExtensions, icon.folderNames, icon.ids].some(
     (keys) => (keys?.length ?? 0) > 0,
   );
 
-const folderNameVariants = (n: string) => [
-  n,
-  `.${n}`,
-  `_${n}`,
-  `-${n}`,
-  `__${n}__`,
-];
-
-function checkInventory(
-  dir: string,
-  upstream: Awaited<ReturnType<typeof loadUpstream>>,
-): string[] {
+function checkInventory(dir: string, upstream: Upstream): string[] {
   const svgs = new Set(
     readdirSync(resolve(dir, "icons"))
       .filter((f) => f.endsWith(".svg"))
@@ -118,7 +75,7 @@ function checkInventory(
   }
   const languageOnly = new Set(Object.values(fileTables.languageIds));
 
-  const definitions = new Map<string, UpstreamIcon[]>();
+  const definitions = new Map<string, AnyIcon[]>();
   for (const icon of [
     ...upstream.fileIcons.icons,
     ...(upstream.folderTheme.icons ?? []),
@@ -140,11 +97,9 @@ function checkInventory(
         : null;
     }
     if (defs.every((d) => d.disabled)) return "disabled upstream";
-    const packGated = (d: UpstreamIcon) =>
-      d.disabled ||
-      (d.enabledFor !== undefined &&
-        !d.enabledFor.includes(DEFAULT_ACTIVE_ICON_PACK));
-    return defs.every(packGated) ? "gated by a non-default icon pack" : null;
+    return defs.every((d) => d.disabled || isPackGated(d))
+      ? "gated by a non-default icon pack"
+      : null;
   };
 
   const excluded = new Map<Exclusion, string[]>();
@@ -175,9 +130,7 @@ function checkInventory(
   return failures;
 }
 
-function checkAssociations(
-  upstream: Awaited<ReturnType<typeof loadUpstream>>,
-): string[] {
+function checkAssociations(upstream: Upstream): string[] {
   const failures: string[] = [];
   const expectFile = (
     probe: string,
@@ -270,8 +223,13 @@ function checkAssociations(
 
 async function main() {
   const root = resolve(import.meta.dirname, "..");
-  const dir = upstreamDir(root);
-  const upstream = await loadUpstream(dir);
+  const dir = resolveUpstreamDir(root);
+  const { fileIcons, folderIcons, languageIcons } = await loadUpstream(dir);
+  const upstream: Upstream = {
+    fileIcons,
+    folderTheme: findFolderTheme(folderIcons),
+    languageIcons,
+  };
 
   const failures = [
     ...checkInventory(dir, upstream),
