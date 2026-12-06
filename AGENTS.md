@@ -25,8 +25,8 @@ Bun workspace monorepo:
 - `scripts/sync-vscode-languages.ts` — regenerates `scripts/generated/vscode-language-map.json` (language id → extensions/fileNames) from the `contributes.languages` of VS Code built-in extensions at a pinned tag
 - `scripts/language-id-extensions.ts` — residual language-id associations from third-party extensions; each entry cites its origin
 - `vendor/vscode-material-icon-theme/` — git submodule pinned to a specific upstream release tag; the source of truth for which version is generated
-- `scripts/upstream.ts` — shared upstream rules for `generate.ts` and `check-coverage.ts`: active icon pack, folder theme, folder-name variants, `isEnabled`, submodule / `MATERIAL_ICON_THEME_REPO` resolution and module loading. Change these rules here only
-- `scripts/check-coverage.ts` — asserts every SVG in the pinned upstream `icons/` is reachable from a path (or falls in a derived exclusion category: other icon pack, disabled, `_light`, language icon with no ids), and that every upstream association key resolves to its upstream icon
+- `scripts/upstream.ts` — shared upstream rules for `generate.ts` and `check-coverage.ts`: active icon pack, folder theme, folder-name variants, `isEnabled`, submodule / `MATERIAL_ICON_THEME_REPO` resolution, module loading, and the `vscode-language-map.json` path / loader. Change these rules here only
+- `scripts/check-coverage.ts` — asserts every SVG in the pinned upstream `icons/` is reachable from a real path — generated keys from upstream, the VS Code language map, or the residual map, never the id-as-extension fallback — or falls in a derived exclusion category (other icon pack, disabled, `_light`, language icon with no ids, or languageId-only via the cited `LANGUAGE_ID_ONLY` allowlist for icons VS Code also shows only by language id because an explicit upstream extension outranks them, e.g. `matlab` vs `.m` → objective-c); also asserts every sourced generated key and every upstream association key resolves to its icon
 - `scripts/validate-icons.ts` — fetches the published npm tarball and asserts every referenced SVG name actually exists
 - `test/` — `bun test` suites (file resolver, folder resolver, CDN URL)
 - `dist/` — tsdown output (`.mjs` / `.cjs` + `.d.mts` / `.d.cts`); gitignored
@@ -57,8 +57,8 @@ bun run format       # biome format --write
   | You changed | Run |
   |---|---|
   | `vendor/` submodule (icon theme bump) | `bun run generate` → `bun run validate-icons` → `bun run check-coverage` → `bun run test` |
-  | `VSCODE_TAG` in `scripts/sync-vscode-languages.ts` | `bun run sync-vscode-languages` (regenerates automatically) → `bun run test` |
-  | `scripts/language-id-extensions.ts` (residual map) | `bun run generate` → `bun run test` |
+  | `VSCODE_TAG` in `scripts/sync-vscode-languages.ts` | `bun run sync-vscode-languages` (regenerates automatically) → `bun run check-coverage` → `bun run test` |
+  | `scripts/language-id-extensions.ts` (residual map) | `bun run generate` → `bun run check-coverage` → `bun run test` |
 
   Rule of thumb: changed any generator input → `bun run generate`; want newer VS Code language data → `bun run sync-vscode-languages`, which chains `bun run generate` for you.
 - After bumping the upstream version: `bun run generate` → `bun run validate-icons` → `bun run check-coverage` → `bun run test` → update `metadata.upstreamVersion` consumers.

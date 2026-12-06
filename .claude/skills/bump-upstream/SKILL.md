@@ -118,11 +118,15 @@ release tag, or report the specific missing filenames to the user.
 bun run check-coverage
 ```
 
-Asserts every SVG in the pinned `icons/` resolves through `getIcon` (or falls in
-a derived exclusion: `_light`, non-default icon pack, disabled, language icon
-without ids) and that every upstream association key resolves to its upstream
-icon. Any listed failure means the resolver needs a new path — fix it before
-proceeding.
+Asserts every SVG in the pinned `icons/` resolves through `getIcon` from a real
+path (the id-as-extension fallback doesn't count), or falls in a derived
+exclusion: `_light`, non-default icon pack, disabled, language icon without
+ids, or the cited `LANGUAGE_ID_ONLY` allowlist (icons VS Code also shows only by
+language id because an explicit upstream extension outranks them). A new icon
+reachable only by language id fails: add a sourced residual entry, or an
+allowlist entry with a cited reason. It also asserts every sourced generated
+key and upstream association key resolves to its icon. Any listed failure means
+the resolver needs a new path — fix it before proceeding.
 
 ### 6. Typecheck, test, build
 

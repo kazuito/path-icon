@@ -78,6 +78,21 @@ describe("getIcon (file)", () => {
     expect(getIcon("model.matlab")?.name).toBe("matlab");
   });
 
+  it("ranks explicit extensions above language-only icons like VS Code", () => {
+    expect(getIcon(".github/workflows/ci.yml").name).toBe("yaml");
+    expect(getIcon("repo/.github/workflows/nested/deploy.yaml").name).toBe(
+      "yaml",
+    );
+    expect(getIcon("plot.m").name).toBe("objective-c");
+    expect(getIcon("plot.m", { languageId: "matlab" }).name).toBe(
+      "objective-c",
+    );
+    expect(getIconByLanguageId("matlab").name).toBe("matlab");
+    expect(getIconByLanguageId("github-actions-workflow").name).toBe(
+      "github-actions-workflow",
+    );
+  });
+
   it("uses languageId option as a fallback when path lookup misses", () => {
     const r = getIcon("foo.unknown-ext", { languageId: "rust" });
     expect(r?.name).toBe("rust");

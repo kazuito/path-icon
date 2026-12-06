@@ -3,17 +3,20 @@ import { resolve } from "node:path";
 import * as fileTables from "../src/generated/file-icons.ts";
 import * as folderTables from "../src/generated/folder-icons.ts";
 import { getIcon, getIconByLanguageId } from "../src/index.ts";
+import { languageIdAssociations } from "./language-id-extensions.ts";
 import {
   findFolderTheme,
   folderNameVariants,
   isEnabled,
   isPackGated,
   loadUpstream,
+  loadVscodeLanguageMap,
   resolveUpstreamDir,
   type UpstreamFileIcons,
   type UpstreamFolderTheme,
   type UpstreamIcon,
   type UpstreamLanguageIcon,
+  type VscodeLanguageMap,
 } from "./upstream.ts";
 
 const PROBE_PREFIX = "probe-root/deep";
@@ -22,7 +25,22 @@ type Exclusion =
   | "theme variant (_light / _highContrast)"
   | "gated by a non-default icon pack"
   | "disabled upstream"
-  | "language icon without ids";
+  | "language icon without ids"
+  | "languageId only (allowlisted)";
+
+/**
+ * Icons whose only route is a language id, in VS Code too: the defining
+ * extension's files all carry an extension that upstream `fileIcons.ts` maps
+ * explicitly to another icon, and VS Code's extension selector outranks the
+ * language-id selector (`.ext-file-icon` extra class in
+ * https://github.com/microsoft/vscode/blob/main/src/vs/workbench/services/themes/browser/fileIconThemeData.ts).
+ */
+const LANGUAGE_ID_ONLY: Record<string, string> = {
+  matlab:
+    "via MATLAB extension (only `.m`) — https://github.com/mathworks/MATLAB-extension-for-vscode; upstream maps `m` to objective-c",
+  "github-actions-workflow":
+    "via GitHub Actions extension (filenamePatterns `**/.github/workflows/**/*.y{a,}ml` only) — https://github.com/github/vscode-github-actions; upstream maps `yml`/`yaml` to yaml",
+};
 
 type AnyIcon = UpstreamIcon & { ids?: string[] };
 
@@ -30,6 +48,7 @@ type Upstream = {
   fileIcons: UpstreamFileIcons;
   folderTheme: UpstreamFolderTheme;
   languageIcons: UpstreamLanguageIcon[];
+  vscodeLanguages: VscodeLanguageMap["languages"];
 };
 
 const hasAssociations = (icon: AnyIcon) =>
@@ -47,33 +66,53 @@ function checkInventory(dir: string, upstream: Upstream): string[] {
     (n) => !(n.endsWith("-open") && svgs.has(n.slice(0, -"-open".length))),
   );
 
-  const probes: Array<[string, boolean]> = [
-    ...Object.keys(fileTables.fileNames).map((k): [string, boolean] => [
-      `${PROBE_PREFIX}/${k}`,
-      false,
-    ]),
-    ...Object.keys(fileTables.fileNamesWithPath).map((k): [string, boolean] => [
-      `${PROBE_PREFIX}/${k}`,
-      false,
-    ]),
-    ...Object.keys(fileTables.fileExtensions).map((k): [string, boolean] => [
-      `${PROBE_PREFIX}/zz-probe.${k}`,
-      false,
-    ]),
-    ...Object.keys(folderTables.folderNames).map((k): [string, boolean] => [
-      `${PROBE_PREFIX}/${k}/`,
-      true,
-    ]),
+  const sourcedExtensions = new Set(
+    [
+      ...upstream.fileIcons.icons
+        .filter(isEnabled)
+        .flatMap((icon) => icon.fileExtensions ?? []),
+      ...[
+        ...Object.entries(upstream.vscodeLanguages),
+        ...Object.entries(languageIdAssociations),
+      ]
+        .filter(([id]) => id in fileTables.languageIds)
+        .flatMap(([, assoc]) => assoc.extensions ?? []),
+    ].map((ext) => ext.toLowerCase()),
+  );
+  const filePath = (k: string) => `${PROBE_PREFIX}/${k}`;
+  const probes: Array<[string, boolean, string]> = [
+    ...Object.entries(fileTables.fileNames).map(
+      ([k, icon]): [string, boolean, string] => [filePath(k), false, icon],
+    ),
+    ...Object.entries(fileTables.fileNamesWithPath).map(
+      ([k, icon]): [string, boolean, string] => [filePath(k), false, icon],
+    ),
+    ...Object.entries(fileTables.fileExtensions)
+      .filter(([k]) => sourcedExtensions.has(k))
+      .map(([k, icon]): [string, boolean, string] => [
+        filePath(`zz-probe.${k}`),
+        false,
+        icon,
+      ]),
+    ...Object.entries(folderTables.folderNames).map(
+      ([k, icon]): [string, boolean, string] => [`${filePath(k)}/`, true, icon],
+    ),
   ];
+  const languageIdIcons = new Set(Object.values(fileTables.languageIds));
   const reachable = new Set<string>([
     fileTables.defaultFile,
     folderTables.defaultFolder,
   ]);
-  for (const [probe, isFolder] of probes) {
+  const failures: string[] = [];
+  for (const [probe, isFolder, want] of probes) {
     const hit = getIcon(probe, { isFolder, fallback: "none" });
-    if (hit) reachable.add(hit.name);
+    if (hit?.name === want) reachable.add(want);
+    else {
+      failures.push(
+        `generated key '${probe}': expected ${want}, got ${hit?.name ?? "no match"}`,
+      );
+    }
   }
-  const languageOnly = new Set(Object.values(fileTables.languageIds));
 
   const definitions = new Map<string, AnyIcon[]>();
   for (const icon of [
@@ -103,25 +142,41 @@ function checkInventory(dir: string, upstream: Upstream): string[] {
   };
 
   const excluded = new Map<Exclusion, string[]>();
-  const failures: string[] = [];
   let reachableCount = 0;
   for (const name of inventory.sort()) {
     if (reachable.has(name)) {
       reachableCount++;
       continue;
     }
-    const reason = classify(name);
+    const allowlisted =
+      Object.hasOwn(LANGUAGE_ID_ONLY, name) && languageIdIcons.has(name)
+        ? "languageId only (allowlisted)"
+        : null;
+    const reason: Exclusion | null = classify(name) ?? allowlisted;
     if (reason) {
       excluded.set(reason, [...(excluded.get(reason) ?? []), name]);
-    } else if (languageOnly.has(name)) {
-      failures.push(`${name}.svg: reachable only through languageId`);
+    } else if (languageIdIcons.has(name)) {
+      failures.push(
+        `${name}.svg: reachable only through languageId; add a sourced entry to language-id-extensions.ts, or a cited LANGUAGE_ID_ONLY entry if VS Code also shows it only by language id`,
+      );
     } else {
       failures.push(`${name}.svg: no resolution path`);
     }
   }
+  for (const name of Object.keys(LANGUAGE_ID_ONLY)) {
+    if (reachable.has(name)) {
+      failures.push(
+        `LANGUAGE_ID_ONLY '${name}': now reachable from a real path; delete the entry`,
+      );
+    } else if (!languageIdIcons.has(name)) {
+      failures.push(
+        `LANGUAGE_ID_ONLY '${name}': not reachable through any languageId either`,
+      );
+    }
+  }
 
   console.log(
-    `inventory: ${inventory.length} icons, ${reachableCount} reachable from a path`,
+    `inventory: ${inventory.length} icons, ${reachableCount} reachable from a real path`,
   );
   for (const [reason, names] of excluded) {
     console.log(`  excluded — ${reason}: ${names.length}`);
@@ -229,6 +284,7 @@ async function main() {
     fileIcons,
     folderTheme: findFolderTheme(folderIcons),
     languageIcons,
+    vscodeLanguages: loadVscodeLanguageMap(root).languages,
   };
 
   const failures = [
