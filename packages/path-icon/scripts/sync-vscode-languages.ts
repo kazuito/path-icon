@@ -20,6 +20,21 @@ type VscodePackageJson = {
   };
 };
 
+const CONCURRENCY = 8;
+const RETRIES = 3;
+
+class HttpError extends Error {
+  constructor(
+    readonly url: string,
+    readonly status: number,
+    statusText: string,
+  ) {
+    super(`GET ${url} failed: ${status} ${statusText}`);
+  }
+}
+
+const isTransient = (status: number) => status === 429 || status >= 500;
+
 async function fetchJson<T>(url: string): Promise<T> {
   const headers: Record<string, string> = {
     "User-Agent": "path-icon sync-vscode-languages",
@@ -27,11 +42,31 @@ async function fetchJson<T>(url: string): Promise<T> {
   const token = process.env.GITHUB_TOKEN;
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(url, { headers });
-  if (!res.ok) {
-    throw new Error(`GET ${url} failed: ${res.status} ${res.statusText}`);
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, { headers });
+    if (res.ok) return (await res.json()) as T;
+    if (!isTransient(res.status) || attempt >= RETRIES) {
+      throw new HttpError(url, res.status, res.statusText);
+    }
+    await Bun.sleep(1000 * 2 ** attempt);
   }
-  return (await res.json()) as T;
+}
+
+async function mapConcurrent<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: limit }, worker));
+  return results;
 }
 
 async function listBuiltinExtensionDirs(): Promise<string[]> {
@@ -47,9 +82,10 @@ async function fetchExtensionManifest(
   const url = `https://raw.githubusercontent.com/microsoft/vscode/${VSCODE_TAG}/extensions/${dir}/package.json`;
   try {
     return await fetchJson<VscodePackageJson>(url);
-  } catch {
+  } catch (error) {
     // Some directories (e.g. shared build helpers) have no package.json.
-    return null;
+    if (error instanceof HttpError && error.status === 404) return null;
+    throw error;
   }
 }
 
@@ -58,7 +94,13 @@ async function main() {
   const dirs = await listBuiltinExtensionDirs();
   console.log(`built-in extension dirs: ${dirs.length}`);
 
-  const manifests = await Promise.all(dirs.map(fetchExtensionManifest));
+  const manifests = await mapConcurrent(
+    dirs,
+    CONCURRENCY,
+    fetchExtensionManifest,
+  );
+  const missing = dirs.filter((_, i) => manifests[i] === null);
+  console.log(`dirs without package.json: ${missing.join(", ") || "none"}`);
 
   const extensionsById = new Map<string, Set<string>>();
   const fileNamesById = new Map<string, Set<string>>();
