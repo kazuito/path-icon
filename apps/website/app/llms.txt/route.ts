@@ -18,7 +18,7 @@ Key facts:
 - The library does **not** ship SVGs. It returns names and URLs; the SVGs are served from the \`material-icon-theme\` npm package via jsDelivr (default) or unpkg, or from your own host via \`baseUrl\`.
 - All functions are pure and synchronous. No I/O, no filesystem access: the path is only parsed as a string, and the file does not need to exist.
 - Default CDN version is pinned to \`${v}\` (\`metadata.upstreamVersion\`), not \`latest\`, because the bundled tables match that release's SVG set exactly.
-- Matching is case-insensitive. POSIX and Windows separators are both accepted. A \`?query\` or \`#hash\` suffix and a trailing slash are stripped.
+- Matching is case-insensitive. POSIX and Windows separators are both accepted. A \`?query\` or \`#hash\` suffix (\`#\` only in the last segment) is stripped, and repeated and trailing slashes are collapsed.
 - With the default \`fallback\`, every call returns an icon (the generic \`file\` or \`folder\` icon on a miss). Only \`fallback: "none"\` makes functions return \`null\`.
 - Out of scope: custom user icon associations, light / high-contrast variants, icon packs other than the default \`angular\` pack (e.g. vue / react-only variants), and upstream "clone" icons.
 

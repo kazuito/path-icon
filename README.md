@@ -116,7 +116,7 @@ getIcon("package.json", { languageId: "rust" });        // → nodejs (filename 
 
 ```
 "src/app/page.tsx"
-   │  normalize: "\" → "/", strip ?query / #hash and trailing "/", lowercase
+   │  normalize: "\" → "/", strip ?query / #hash, collapse "//", strip trailing "/", lowercase
    ▼
 lookup tables (generated from material-icon-theme@5.40.0, bundled in this package)
    │  parent/basename → basename → longest extension → languageId → fallback
@@ -302,7 +302,7 @@ buildCdnUrl({ cdn: "jsdelivr", version: "5.40.0", filename: "typescript.svg" });
 function joinBaseUrl(baseUrl: string, filename: string): string;
 ```
 
-Join a base URL and a filename, normalizing one trailing slash.
+Join a base URL and a filename, normalizing trailing slashes.
 
 ```ts
 joinBaseUrl("/icons", "typescript.svg");  // "/icons/typescript.svg"
@@ -412,8 +412,8 @@ Every type above and every option type is exported from the root entry.
 Before lookup, the path is:
 
 - converted from `\` to `/` (`C:\proj\README.md` works),
-- stripped of any `?query` or `#hash` (`https://example.com/a/b.tsx?raw=1` → `react_ts`),
-- stripped of a trailing `/` (`src/` works as a folder),
+- stripped of any `?query` or `#hash` (`https://example.com/a/b.tsx?raw=1` → `react_ts`); a `#` only counts in the last segment, so directories like `C#/` are kept,
+- stripped of repeated and trailing `/` (`src//` works as a folder),
 - lowercased (`SRC/INDEX.TS` → `typescript`).
 
 ### Files

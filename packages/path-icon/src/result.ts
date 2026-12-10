@@ -14,7 +14,7 @@ export function makeResult(
 ): PathIcon {
   const filename =
     type === "folder" && open ? `${hit.name}-open.svg` : `${hit.name}.svg`;
-  const version = options.version ?? metadata.upstreamVersion;
+  const version = options.version || metadata.upstreamVersion;
   const url = options.baseUrl
     ? joinBaseUrl(options.baseUrl, filename)
     : buildCdnUrl({ cdn: options.cdn ?? "jsdelivr", version, filename });

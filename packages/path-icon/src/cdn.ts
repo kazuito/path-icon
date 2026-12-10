@@ -36,8 +36,8 @@ export function buildCdnUrl(input: {
 }
 
 /**
- * Join a custom base URL with a filename. A single trailing slash on
- * `baseUrl` is normalized so you don't end up with `//`.
+ * Join a custom base URL with a filename. Trailing slashes on
+ * `baseUrl` are normalized so you don't end up with `//`.
  *
  * @example
  * ```ts
@@ -48,5 +48,5 @@ export function buildCdnUrl(input: {
  * ```
  */
 export function joinBaseUrl(baseUrl: string, filename: string): string {
-  return `${baseUrl.replace(/\/$/, "")}/${filename}`;
+  return `${baseUrl.replace(/\/+$/, "")}/${filename}`;
 }

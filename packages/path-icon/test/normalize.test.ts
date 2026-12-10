@@ -36,6 +36,36 @@ describe("normalizePath", () => {
     expect(normalizePath("a/b/c.txt?download=1")).toBe("a/b/c.txt");
   });
 
+  it("keeps `#` in directory names", () => {
+    expect(normalizePath("C#/Program.cs")).toBe("C#/Program.cs");
+    expect(normalizePath("src/F#/x.fs#L10")).toBe("src/F#/x.fs");
+    expect(normalizePath("C:\\x\\a#b\\f.ts")).toBe("C:/x/a#b/f.ts");
+  });
+
+  it("strips a fragment containing slashes after a file with an extension", () => {
+    expect(normalizePath("index.html#/about")).toBe("index.html");
+    expect(normalizePath("foo.ts#/a/b")).toBe("foo.ts");
+    expect(normalizePath("/assets/app.js#/route")).toBe("/assets/app.js");
+  });
+
+  it("strips a query containing slashes", () => {
+    expect(normalizePath("foo.ts?redirect=/a/b")).toBe("foo.ts");
+    expect(normalizePath("app.js?v=1#/route")).toBe("app.js");
+  });
+
+  it("strips query and fragment from the first marker in scheme URLs", () => {
+    const url = normalizePath("https://x.com/a/b.ts#/c/d");
+    expect(url).not.toContain("#");
+    expect(url.endsWith("/b.ts")).toBe(true);
+    expect(normalizePath("file:///a/b#c/d.ts")).toBe("file:/a/b");
+  });
+
+  it("collapses repeated slashes and strips every trailing slash", () => {
+    expect(normalizePath("a//b///c.ts")).toBe("a/b/c.ts");
+    expect(normalizePath("src//")).toBe("src");
+    expect(normalizePath("//")).toBe("/");
+  });
+
   it("returns empty string unchanged", () => {
     expect(normalizePath("")).toBe("");
   });
