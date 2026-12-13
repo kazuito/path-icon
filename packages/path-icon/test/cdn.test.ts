@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { buildCdnUrl, getIcon, joinBaseUrl } from "../src/index.ts";
+import { buildCdnUrl, getIcon, joinBaseUrl, metadata } from "../src/index.ts";
 
 describe("CDN URL", () => {
   it("builds jsDelivr URL by default", () => {
@@ -42,6 +42,17 @@ describe("CDN URL", () => {
       baseUrl: "/material-icons/",
     });
     expect(r?.url).toBe("/material-icons/react_ts.svg");
+  });
+
+  it("normalizes repeated trailing slashes on baseUrl", () => {
+    const r = getIcon("page.tsx", { baseUrl: "/material-icons//" });
+    expect(r.url).toBe("/material-icons/react_ts.svg");
+    expect(getIcon("page.tsx", { baseUrl: "/" }).url).toBe("/react_ts.svg");
+  });
+
+  it("falls back to the pinned version when version is empty", () => {
+    const r = getIcon("page.tsx", { version: "" });
+    expect(r.url).toContain(`@${metadata.upstreamVersion}/`);
   });
 
   it("buildCdnUrl helper is exported", () => {

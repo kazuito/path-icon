@@ -93,7 +93,7 @@ export type IconOptions = {
 
   /**
    * Use this base URL for {@link PathIcon.url} instead of a CDN.
-   * The filename is appended to it (a single trailing slash is normalized).
+   * The filename is appended to it (trailing slashes are normalized).
    *
    * Useful when self-hosting the icon SVGs. When set, both `cdn` and `version`
    * are ignored.

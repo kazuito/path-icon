@@ -274,3 +274,14 @@ describe("getIconByLanguageId", () => {
     expect(r).toBeNull();
   });
 });
+
+describe("path edge cases", () => {
+  it("keeps files under directories containing `#`", () => {
+    expect(getIcon("C#/Program.cs").name).toBe("csharp");
+    expect(getIcon("src/F#/x.fs").name).toBe("fsharp");
+  });
+
+  it("ignores repeated slashes before the filename", () => {
+    expect(getIcon("a//package.json").name).toBe("nodejs");
+  });
+});

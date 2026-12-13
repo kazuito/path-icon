@@ -125,3 +125,12 @@ describe("getIcon (folder)", () => {
     expect(r).toBeNull();
   });
 });
+
+describe("path edge cases", () => {
+  it("resolves folders with repeated or trailing slashes", () => {
+    expect(getIcon("src//", { isFolder: true }).name).toBe("folder-src");
+    expect(getIcon(".github//workflows/", { isFolder: true }).name).toBe(
+      "folder-gh-workflows",
+    );
+  });
+});

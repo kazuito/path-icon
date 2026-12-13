@@ -16,14 +16,14 @@ export const MATERIAL_ICON_THEME_PACKAGE = "material-icon-theme";
  *
  * @example
  * ```ts
- * buildCdnUrl({ cdn: "jsdelivr", version: "5.40.0", filename: "typescript.svg" });
- * // "https://cdn.jsdelivr.net/npm/material-icon-theme@5.40.0/icons/typescript.svg"
+ * buildCdnUrl({ cdn: "jsdelivr", version: "5.41.0", filename: "typescript.svg" });
+ * // "https://cdn.jsdelivr.net/npm/material-icon-theme@5.41.0/icons/typescript.svg"
  * ```
  */
 export function buildCdnUrl(input: {
   /** CDN provider. */
   cdn: CdnProvider;
-  /** `material-icon-theme` package version (e.g. `"5.40.0"` or `"latest"`). */
+  /** `material-icon-theme` package version (e.g. `"5.41.0"` or `"latest"`). */
   version: string;
   /** SVG filename, including the `.svg` extension. */
   filename: string;
@@ -36,8 +36,8 @@ export function buildCdnUrl(input: {
 }
 
 /**
- * Join a custom base URL with a filename. A single trailing slash on
- * `baseUrl` is normalized so you don't end up with `//`.
+ * Join a custom base URL with a filename. Trailing slashes on
+ * `baseUrl` are normalized so you don't end up with `//`.
  *
  * @example
  * ```ts
@@ -48,5 +48,5 @@ export function buildCdnUrl(input: {
  * ```
  */
 export function joinBaseUrl(baseUrl: string, filename: string): string {
-  return `${baseUrl.replace(/\/$/, "")}/${filename}`;
+  return `${baseUrl.replace(/\/+$/, "")}/${filename}`;
 }
